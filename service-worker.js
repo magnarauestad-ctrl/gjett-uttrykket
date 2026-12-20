@@ -1,4 +1,4 @@
-const CACHE_NAME = "gjett-uttrykket-v11";
+const CACHE_NAME = "gjett-uttrykket-v12";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -10,7 +10,8 @@ const APP_FILES = [
   "./illustration.mjs",
   "./settings.mjs",
   "./manifest.webmanifest",
-  "./icon.svg"
+  "./icon.svg",
+  "./apple-touch-icon.png"
 ];
 
 self.addEventListener("install", event => {

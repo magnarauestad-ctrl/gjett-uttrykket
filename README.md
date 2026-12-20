@@ -26,6 +26,8 @@ Illustrasjoner genereres lokalt som SVG-er når et nytt valg legges til og når 
 
 Bibliotek, bilder, aldersmerking, aldersfilter, lagnavn og antall runder lagres automatisk i nettleserens lokale lagring. De er tilgjengelige fra begge appsidene i samme nettleser på samme adresse, men synkroniseres ikke til andre enheter. Hvis nettleserens lagrede nettstedsdata slettes, forsvinner også oppsettet. Ingen konto eller nettverkstilkobling er nødvendig for selve spillet. Grensesnittet bruker et mørkt tema med fargerike, rolige bakgrunnsdetaljer.
 
+Appikonet brukes i nettleserfanen og på hjemskjermen når nettappen installeres. iPhone/iPad får et eget 180 × 180 PNG-ikon via `apple-touch-icon`; Android og andre nettlesere bruker SVG-ikonet fra manifestet.
+
 ## Tester
 
 Kjør testene med:
