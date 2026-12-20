@@ -184,10 +184,11 @@ function drawNewPrompt() {
   }
   usedPromptKeys.add(activePrompt.key);
   $("prompt-phrase").textContent = formatPhrase(activePrompt);
-  const images = Object.fromEntries(["people", "activities", "places"].map(category => [
-    category,
-    getLibraryImage(settings, category, activePrompt[category])
-  ]));
+  const images = {
+    people: getLibraryImage(settings, "people", activePrompt.person),
+    activities: getLibraryImage(settings, "activities", activePrompt.activity),
+    places: getLibraryImage(settings, "places", activePrompt.place)
+  };
   $("prompt-illustration").replaceChildren(createSceneIllustration(activePrompt, images));
   const parts = $("prompt-parts");
   parts.replaceChildren();
