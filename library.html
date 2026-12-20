@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#193b35">
+  <meta name="description" content="Administrer uttrykksbiblioteket til Gjett uttrykket.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="library.mjs"></script>
+  <title>Uttrykksbibliotek – Gjett uttrykket</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html" aria-label="Tilbake til Gjett uttrykket">
+      <span class="brand-mark" aria-hidden="true">?</span>
+      <span>Gjett uttrykket</span>
+    </a>
+    <a class="top-note top-link" href="./index.html">Til spillet ↗</a>
+  </header>
+
+  <main class="library-page">
+    <div class="intro">
+      <p class="eyebrow">TILPASS SPILLET</p>
+      <h1>Uttrykks-<em>biblioteket.</em></h1>
+      <p>Legg til, fjern eller tilpass personer, aktiviteter og steder. Nye valg får automatisk en lokal illustrasjon.</p>
+    </div>
+
+    <section class="panel library-manager" aria-labelledby="library-heading">
+      <div class="section-title">
+        <span class="step">01</span>
+        <div><h2 id="library-heading">Dine uttrykk</h2><p>Appen trekker ett valg fra hver kategori.</p></div>
+      </div>
+      <div id="library-sections" class="library-sections library-page-sections"></div>
+      <p id="storage-note" class="storage-note" role="status" aria-live="polite">Endringer lagres automatisk i nettleseren på denne enheten.</p>
+    </section>
+
+    <a class="secondary library-back-link" href="./index.html">← Tilbake til lag og spill</a>
+  </main>
+  <footer>Biblioteket synkroniseres ikke automatisk mellom enheter.</footer>
+</body>
+</html>

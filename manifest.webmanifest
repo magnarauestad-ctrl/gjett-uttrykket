@@ -1,0 +1,19 @@
+{
+  "name": "Gjett uttrykket",
+  "short_name": "Gjett uttrykket",
+  "description": "Et lagspill der dere forklarer og gjetter hele uttrykk.",
+  "lang": "no",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f4ed",
+  "theme_color": "#193b35",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

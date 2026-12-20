@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#193b35">
+  <meta name="description" content="Et lagspill der dere forklarer og gjetter hvem som gjør hva og hvor.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+  <title>Gjett uttrykket</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html" aria-label="Gjett uttrykket – startsiden">
+      <span class="brand-mark" aria-hidden="true">?</span>
+      <span>Gjett uttrykket</span>
+    </a>
+    <span class="top-note">Hvem gjør hva – og hvor?</span>
+  </header>
+
+  <main>
+    <section id="setup-screen" class="screen">
+      <div class="intro">
+        <p class="eyebrow">ET LAGSPILL FOR MOBIL</p>
+        <h1>Forklar. Gjett.<br><em>Slå klokka.</em></h1>
+        <p>Forklar uttrykkene på tur. Laget som bruker minst samlet tid på alle rundene, vinner.</p>
+      </div>
+
+      <div class="setup-grid">
+        <section class="panel setup-panel" aria-labelledby="team-heading">
+          <div class="section-title">
+            <span class="step">01</span>
+            <div><h2 id="team-heading">Lag og runder</h2><p>Velg 2–6 lag. Alle får like mange turer.</p></div>
+          </div>
+          <label for="team-name">Lagnavn</label>
+          <div class="add-row">
+            <input id="team-name" type="text" maxlength="24" placeholder="Skriv et lagnavn" autocomplete="off">
+            <button type="button" class="secondary" id="add-team">Legg til</button>
+          </div>
+          <ul id="teams-list" class="teams-list" aria-label="Lag"></ul>
+          <label for="round-count">Runder per lag</label>
+          <input id="round-count" type="number" value="3" min="1" max="20" step="1">
+          <p class="small round-help">Tiden går gjennom hele turen og stopper når laget har gjettet frasen riktig. «Nytt uttrykk» lar tiden fortsette.</p>
+          <button type="button" class="primary start-game" id="start-game">Start spillet <span aria-hidden="true">→</span></button>
+          <p id="setup-message" class="message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="panel library-link-panel" aria-labelledby="library-heading">
+          <div class="section-title">
+            <span class="step">02</span>
+            <div><h2 id="library-heading">Uttrykksbibliotek</h2><p>Tilpass hvem, hva og hvor.</p></div>
+          </div>
+          <p id="library-summary" class="library-summary"></p>
+          <a class="primary button-link" href="./library.html">Åpne biblioteket <span aria-hidden="true">→</span></a>
+          <p class="small">Endringer lagres automatisk på denne enheten. Nye valg får automatisk en illustrasjon.</p>
+        </section>
+      </div>
+      <p id="storage-note" class="storage-note" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="game-screen" class="screen game-screen" hidden>
+      <div class="game-heading">
+        <div>
+          <p class="eyebrow">SPILLRUNDE</p>
+          <h1 id="game-team-title">Lag 1</h1>
+        </div>
+        <button type="button" class="quiet-button" id="back-to-setup">Avslutt spillet</button>
+      </div>
+
+      <section class="score-panel" aria-label="Samlet tid og fullførte runder">
+        <div id="scoreboard" class="scoreboard"></div>
+      </section>
+
+      <section id="round-panel" class="round-panel" aria-labelledby="round-heading">
+        <p id="round-progress" class="round-progress"></p>
+        <div id="round-status" class="round-status">Klar for neste tur?</div>
+        <p class="timer-label">Tid brukt denne turen</p>
+        <div id="timer" class="timer" aria-label="Tid brukt">0:00.0</div>
+        <div id="prompt-area" class="prompt-area" hidden>
+          <div id="prompt-illustration" class="prompt-illustration"></div>
+          <p class="prompt-label">Få laget til å si hele frasen:</p>
+          <p id="prompt-phrase" class="prompt-phrase"></p>
+          <div id="prompt-parts" class="prompt-parts"></div>
+          <p class="exact-note">Hele uttrykket må sies helt riktig – også sted og rekkefølge.</p>
+        </div>
+        <div id="round-actions" class="round-actions">
+          <button type="button" class="primary">Trekk uttrykk og start tiden</button>
+        </div>
+      </section>
+      <section id="results-panel" class="result-panel" hidden aria-labelledby="results-title" aria-live="polite">
+        <p class="eyebrow">SPILLET ER FERDIG</p>
+        <h2 id="results-title">Resultat</h2>
+        <p id="winner-summary" class="winner-summary"></p>
+        <ol id="final-results" class="final-results"></ol>
+      </section>
+      <p class="game-footnote">Bare den som forklarer, bør se skjermen. Trykk «Riktig» først når hele uttrykket er sagt nøyaktig.</p>
+    </section>
+  </main>
+  <footer>Spill sammen – uttrykkene blir på enheten din.</footer>
+</body>
+</html>
