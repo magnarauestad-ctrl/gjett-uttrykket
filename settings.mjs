@@ -1,4 +1,6 @@
 export const STORAGE_KEY = "gjett-uttrykket-v1";
+export const MAX_LIBRARY_IMAGE_DATA_URL_LENGTH = 180_000;
+export const MAX_LIBRARY_IMAGES_TOTAL_LENGTH = 2_500_000;
 
 export const CATEGORIES = [
   { key: "people", label: "Personer og figurer", placeholder: "Legg til en person eller figur" },
@@ -6,8 +8,71 @@ export const CATEGORIES = [
   { key: "places", label: "Steder", placeholder: "Legg til et sted" }
 ];
 
+const EMPTY_LIBRARY_IMAGES = Object.fromEntries(CATEGORIES.map(({ key }) => [key, {}]));
+const IMAGE_DATA_URL_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+const LIBRARY_VERSION = 3;
+
+export function libraryImageKey(value) {
+  return value.trim().toLocaleLowerCase("no");
+}
+
+export function getLibraryImage(settings, category, value) {
+  return settings.libraryImages?.[category]?.[libraryImageKey(value)] || "";
+}
+
+const NAMED_PEOPLE = [
+  "Pippi Langstrømpe",
+  "Kaptein Sabeltann",
+  "Pinky fra Kaptein Sabeltann",
+  "Sunniva fra Kaptein Sabeltann",
+  "Fantorangen",
+  "Brannbamsen Bjørnis",
+  "Klatremus",
+  "Morten Skogmus",
+  "Emil i Lønneberget",
+  "Ronja Røverdatter",
+  "Mummitrollet",
+  "Lille My",
+  "Snusmumrikken",
+  "Donald Duck",
+  "Mikke Mus",
+  "Minni Mus",
+  "Elsa",
+  "Anna fra Frost",
+  "Olaf fra Frost",
+  "Bluey",
+  "Bingo fra Bluey",
+  "Peppa Gris",
+  "Chase fra Paw Patrol",
+  "Skye fra Paw Patrol",
+  "Marshall fra Paw Patrol",
+  "Mario",
+  "Luigi",
+  "Prinsesse Peach",
+  "Yoshi",
+  "Pikachu",
+  "Sonic",
+  "Steve fra Minecraft",
+  "Alex fra Minecraft",
+  "Harry Potter",
+  "Hermine Grang",
+  "Ronny Wiltersen",
+  "Spider-Man",
+  "Batman",
+  "Barbie",
+  "Stitch",
+  "Vaiana",
+  "Tannlaus",
+  "Erling Braut Haaland",
+  "Taylor Swift",
+  "MrBeast",
+  "Wednesday Addams",
+  "Goku",
+  "Peely fra Fortnite",
+  "Hikken fra Dragetreneren"
+];
+
 const BASE_LIBRARY = {
-  people: ["Julenissen", "Albert Einstein", "Pippi Langstrømpe", "Sherlock Holmes", "Mona Lisa", "Taylor Swift", "Donald Duck"],
   activities: ["danser swing", "baker en kake", "spiller fotball", "pusser tennene", "dirigerer et orkester", "surfer", "gjør yoga", "bygger en snømann", "tar en selfie", "synger opera"],
   places: ["på stranden", "på månen", "i biblioteket", "på bussen", "på fjellet", "i matbutikken", "i et romskip", "på skolen", "under vann", "på Nordpolen"]
 };
@@ -34,6 +99,11 @@ const LIBRARY_V2_ADDITIONS = {
   ]
 };
 
+const LEGACY_DEFAULT_PEOPLE = new Set([
+  "Julenissen", "Albert Einstein", "Pippi Langstrømpe", "Sherlock Holmes", "Mona Lisa", "Taylor Swift", "Donald Duck",
+  ...LIBRARY_V2_ADDITIONS.people
+].map(item => item.toLocaleLowerCase("no")));
+
 function uniqueItems(items) {
   const seen = new Set();
   return items.filter(item => {
@@ -47,17 +117,19 @@ function uniqueItems(items) {
 }
 
 function defaultLibrary() {
-  return Object.fromEntries(CATEGORIES.map(({ key }) => [
-    key,
-    uniqueItems([...BASE_LIBRARY[key], ...LIBRARY_V2_ADDITIONS[key]])
-  ]));
+  return {
+    people: uniqueItems(NAMED_PEOPLE),
+    activities: uniqueItems([...BASE_LIBRARY.activities, ...LIBRARY_V2_ADDITIONS.activities]),
+    places: uniqueItems([...BASE_LIBRARY.places, ...LIBRARY_V2_ADDITIONS.places])
+  };
 }
 
 export const DEFAULT_SETTINGS = {
   library: defaultLibrary(),
+  libraryImages: EMPTY_LIBRARY_IMAGES,
   teams: ["Lag 1", "Lag 2"],
   roundsPerTeam: 3,
-  libraryVersion: 2
+  libraryVersion: LIBRARY_VERSION
 };
 
 export function loadSettings() {
@@ -85,6 +157,19 @@ export function loadSettings() {
       if (Array.isArray(parsed.library[key])) settings.library[key] = uniqueItems(parsed.library[key]);
     }
   }
+  if (parsed.libraryImages && typeof parsed.libraryImages === "object") {
+    for (const { key } of CATEGORIES) {
+      const images = parsed.libraryImages[key];
+      if (!images || typeof images !== "object" || Array.isArray(images)) continue;
+      settings.libraryImages[key] = Object.fromEntries(Object.entries(images).filter(([item, image]) =>
+        item === libraryImageKey(item) &&
+        item.length <= 60 &&
+        typeof image === "string" &&
+        image.length <= MAX_LIBRARY_IMAGE_DATA_URL_LENGTH &&
+        IMAGE_DATA_URL_PATTERN.test(image)
+      ));
+    }
+  }
   if (Array.isArray(parsed.teams)) {
     const savedTeams = uniqueItems(parsed.teams).filter(name => name.length <= 24).slice(0, 6);
     if (savedTeams.length >= 2) settings.teams = savedTeams;
@@ -101,15 +186,26 @@ export function loadSettings() {
       settings.library[key] = uniqueItems([...currentItems, ...LIBRARY_V2_ADDITIONS[key]]);
     }
   }
-  settings.libraryVersion = 2;
-  return { settings, migrated: oldLibraryVersion < 2, error: "" };
+  if (oldLibraryVersion < LIBRARY_VERSION && settings.library.people.length > 0) {
+    settings.library.people = uniqueItems([
+      ...settings.library.people.filter(item => !LEGACY_DEFAULT_PEOPLE.has(item.toLocaleLowerCase("no"))),
+      ...NAMED_PEOPLE
+    ]);
+  }
+  for (const { key } of CATEGORIES) {
+    const itemKeys = new Set(settings.library[key].map(libraryImageKey));
+    settings.libraryImages[key] = Object.fromEntries(Object.entries(settings.libraryImages[key])
+      .filter(([item]) => itemKeys.has(item)));
+  }
+  settings.libraryVersion = LIBRARY_VERSION;
+  return { settings, migrated: oldLibraryVersion < LIBRARY_VERSION, error: "" };
 }
 
 export function saveSettings(settings) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       ...settings,
-      libraryVersion: 2
+      libraryVersion: LIBRARY_VERSION
     }));
     return "";
   } catch (error) {

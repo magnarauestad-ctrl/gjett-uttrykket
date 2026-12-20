@@ -1,5 +1,13 @@
 import { createLibraryIcon } from "./illustration.mjs";
-import { CATEGORIES, loadSettings, saveSettings } from "./settings.mjs";
+import {
+  CATEGORIES,
+  getLibraryImage,
+  libraryImageKey,
+  loadSettings,
+  MAX_LIBRARY_IMAGE_DATA_URL_LENGTH,
+  MAX_LIBRARY_IMAGES_TOTAL_LENGTH,
+  saveSettings
+} from "./settings.mjs";
 
 const $ = id => document.getElementById(id);
 const loaded = loadSettings();
@@ -12,6 +20,92 @@ function setStorageNote(message) {
 function persistSettings() {
   const error = saveSettings(settings);
   setStorageNote(error || "Endringene er lagret automatisk på denne enheten.");
+  return error;
+}
+
+function compressImage(file) {
+  if (!file.type.startsWith("image/")) {
+    return Promise.reject(new Error("Velg en bildefil."));
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    return Promise.reject(new Error("Bildet må være mindre enn 10 MB."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const source = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(source);
+      const longestSide = Math.max(image.naturalWidth, image.naturalHeight);
+      if (!longestSide) {
+        reject(new Error("Bildet har ugyldige dimensjoner."));
+        return;
+      }
+      const scale = Math.min(1, 480 / longestSide);
+      const width = Math.max(1, Math.round(image.naturalWidth * scale));
+      const height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("Nettleseren kunne ikke behandle bildet."));
+        return;
+      }
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      let dataUrl;
+      try {
+        dataUrl = canvas.toDataURL("image/jpeg", 0.76);
+        if (dataUrl.length > MAX_LIBRARY_IMAGE_DATA_URL_LENGTH) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.5);
+        }
+      } catch (error) {
+        reject(new Error(`Bildet kunne ikke komprimeres: ${error.message}`));
+        return;
+      }
+      if (dataUrl.length > MAX_LIBRARY_IMAGE_DATA_URL_LENGTH) {
+        reject(new Error("Bildet ble for stort etter komprimering. Prøv en mindre bildefil."));
+        return;
+      }
+      resolve(dataUrl);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(source);
+      reject(new Error("Bildet kunne ikke åpnes i nettleseren."));
+    };
+    image.src = source;
+  });
+}
+
+function totalLibraryImageLength() {
+  return Object.values(settings.libraryImages)
+    .flatMap(images => Object.values(images))
+    .reduce((total, image) => total + image.length, 0);
+}
+
+async function saveLibraryImage(category, value, file) {
+  const itemKey = libraryImageKey(value);
+  try {
+    const dataUrl = await compressImage(file);
+    const images = settings.libraryImages[category];
+    const previousImage = images[itemKey] || "";
+    if (totalLibraryImageLength() - previousImage.length + dataUrl.length > MAX_LIBRARY_IMAGES_TOTAL_LENGTH) {
+      setStorageNote("Bildefilene bruker for mye plass. Fjern et bilde før du legger til et nytt.");
+      return;
+    }
+    images[itemKey] = dataUrl;
+    const error = persistSettings();
+    if (error) {
+      if (previousImage) images[itemKey] = previousImage;
+      else delete images[itemKey];
+      return;
+    }
+    renderLibrary();
+  } catch (error) {
+    setStorageNote(`Bildet kunne ikke lagres: ${error.message}`);
+  }
 }
 
 function createIconButton(label, action) {
@@ -44,10 +138,51 @@ function renderLibrary() {
     settings.library[category.key].forEach((value, index) => {
       const item = document.createElement("li");
       item.className = "item-chip";
-      item.append(createLibraryIcon(category.key, value));
+      const image = getLibraryImage(settings, category.key, value);
+      if (image) {
+        const preview = document.createElement("img");
+        preview.className = "library-icon library-photo";
+        preview.src = image;
+        preview.alt = "";
+        preview.loading = "lazy";
+        item.append(preview);
+      } else {
+        item.append(createLibraryIcon(category.key, value));
+      }
       const text = document.createElement("span");
       text.textContent = value;
-      item.append(text, createIconButton(`Fjern ${value}`, () => {
+      const imageInput = document.createElement("input");
+      imageInput.type = "file";
+      imageInput.accept = "image/*";
+      imageInput.hidden = true;
+      imageInput.setAttribute("aria-label", `Velg bilde for ${value}`);
+      imageInput.addEventListener("change", async () => {
+        const file = imageInput.files?.[0];
+        if (file) await saveLibraryImage(category.key, value, file);
+        imageInput.value = "";
+      });
+      const imageButton = document.createElement("button");
+      imageButton.type = "button";
+      imageButton.className = "image-picker-button";
+      imageButton.textContent = image ? "Bytt" : "Bilde";
+      imageButton.setAttribute("aria-label", `${image ? "Bytt" : "Velg"} bilde for ${value}`);
+      imageButton.addEventListener("click", () => imageInput.click());
+      item.append(text, imageButton, imageInput);
+      if (image) {
+        const removeImageButton = document.createElement("button");
+        removeImageButton.type = "button";
+        removeImageButton.className = "image-picker-button";
+        removeImageButton.textContent = "Fjern bilde";
+        removeImageButton.setAttribute("aria-label", `Fjern bilde for ${value}`);
+        removeImageButton.addEventListener("click", () => {
+          delete settings.libraryImages[category.key][libraryImageKey(value)];
+          renderLibrary();
+          persistSettings();
+        });
+        item.append(removeImageButton);
+      }
+      item.append(createIconButton(`Fjern ${value}`, () => {
+        delete settings.libraryImages[category.key][libraryImageKey(value)];
         settings.library[category.key].splice(index, 1);
         renderLibrary();
         persistSettings();

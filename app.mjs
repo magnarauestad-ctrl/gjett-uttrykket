@@ -6,7 +6,7 @@ import {
   nextTeamIndex
 } from "./game-logic.mjs";
 import { createSceneIllustration } from "./illustration.mjs";
-import { loadSettings, saveSettings } from "./settings.mjs";
+import { getLibraryImage, loadSettings, saveSettings } from "./settings.mjs";
 
 const $ = id => document.getElementById(id);
 const loadedSettings = loadSettings();
@@ -184,7 +184,11 @@ function drawNewPrompt() {
   }
   usedPromptKeys.add(activePrompt.key);
   $("prompt-phrase").textContent = formatPhrase(activePrompt);
-  $("prompt-illustration").replaceChildren(createSceneIllustration(activePrompt));
+  const images = Object.fromEntries(["people", "activities", "places"].map(category => [
+    category,
+    getLibraryImage(settings, category, activePrompt[category])
+  ]));
+  $("prompt-illustration").replaceChildren(createSceneIllustration(activePrompt, images));
   const parts = $("prompt-parts");
   parts.replaceChildren();
   for (const value of [activePrompt.person, activePrompt.activity, activePrompt.place]) {

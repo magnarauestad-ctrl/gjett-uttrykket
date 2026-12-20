@@ -1,4 +1,4 @@
-const CACHE_NAME = "gjett-uttrykket-v7";
+const CACHE_NAME = "gjett-uttrykket-v9";
 const APP_FILES = [
   "./",
   "./index.html",

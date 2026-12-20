@@ -5,10 +5,40 @@ const SYMBOLS = {
     [/julenissen|santa|nisse/, "🎅"],
     [/einstein|forsker|vitensk/, "🧑‍🔬"],
     [/pippi/, "👧"],
+    [/kaptein sabeltann|pinky fra|sunniva fra/, "🏴‍☠️"],
+    [/fantorangen/, "🍊"],
+    [/bjørnis|brannbamse/, "🐻"],
+    [/klatremus|morten skogmus/, "🐭"],
+    [/emil i lønneberget|ronja røverdatter/, "🧒"],
+    [/mummitrollet/, "🦛"],
+    [/lille my/, "👧"],
+    [/snusmumrikken/, "🎒"],
     [/sherlock|detektiv/, "🕵️"],
     [/mona lisa/, "🖼️"],
     [/taylor swift|sanger|artist/, "🎤"],
     [/donald(?: duck)?/, "🦆"],
+    [/mikke mus|minni mus/, "🐭"],
+    [/elsa|anna fra frost|prinsesse peach/, "👸"],
+    [/olaf fra frost/, "⛄"],
+    [/bluey|bingo fra bluey|paw patrol|chase fra|skye fra|marshall fra/, "🐶"],
+    [/peppa gris/, "🐷"],
+    [/mario|luigi/, "🍄"],
+    [/yoshi/, "🦖"],
+    [/pikachu/, "⚡"],
+    [/sonic/, "🦔"],
+    [/minecraft|steve fra|alex fra/, "⛏️"],
+    [/harry potter|hermine grang|ronny wiltersen/, "🪄"],
+    [/spider-man/, "🕷️"],
+    [/batman/, "🦇"],
+    [/barbie/, "🎀"],
+    [/stitch/, "👽"],
+    [/vaiana/, "🌊"],
+    [/tannlaus|hikken fra/, "🐉"],
+    [/haaland/, "⚽"],
+    [/mrbeast/, "🎥"],
+    [/wednesday addams/, "🖤"],
+    [/goku/, "🥋"],
+    [/peely fra fortnite/, "🍌"],
     [/astronaut/, "👨‍🚀"],
     [/viking/, "🪓"],
     [/troll/, "🧌"],
@@ -194,7 +224,7 @@ function appendThemeDetails(svg, theme, seed) {
   }
 }
 
-export function createSceneIllustration({ person, activity, place }) {
+export function createSceneIllustration({ person, activity, place }, images = {}) {
   const phrase = `${person} ${activity} ${place}`;
   const normalizedPlace = place.toLocaleLowerCase("no");
   const theme = PLACE_THEMES.find(candidate => candidate.pattern.test(normalizedPlace)) || {
@@ -223,21 +253,42 @@ export function createSceneIllustration({ person, activity, place }) {
     opacity: ".45"
   }));
   const subjects = [
-    { x: 106, symbol: getIllustrationSymbol("people", person), fill: "#fff8ec" },
-    { x: 240, symbol: getIllustrationSymbol("activities", activity), fill: "#fff" },
-    { x: 374, symbol: getIllustrationSymbol("places", place), fill: "#fff" }
+    { x: 106, symbol: getIllustrationSymbol("people", person), image: images.people, fill: "#fff8ec" },
+    { x: 240, symbol: getIllustrationSymbol("activities", activity), image: images.activities, fill: "#fff" },
+    { x: 374, symbol: getIllustrationSymbol("places", place), image: images.places, fill: "#fff" }
   ];
+  const definitions = svgElement("defs");
+  subjects.forEach((subject, index) => {
+    if (!subject.image) return;
+    const clipId = `subject-image-${seed}-${index}`;
+    const clip = svgElement("clipPath", { id: clipId });
+    clip.append(svgElement("circle", { cx: String(subject.x), cy: "119", r: "38" }));
+    definitions.append(clip);
+  });
+  if (definitions.hasChildNodes()) svg.append(definitions);
   subjects.forEach((subject, index) => {
     const hue = (seed + index * 113) % 360;
     svg.append(svgElement("circle", { cx: String(subject.x), cy: "119", r: "48", fill: subject.fill, opacity: ".96" }));
     svg.append(svgElement("circle", { cx: String(subject.x), cy: "119", r: "48", fill: `hsl(${hue} 52% 83%)`, opacity: ".22" }));
-    svg.append(svgElement("text", {
-      x: String(subject.x),
-      y: "137",
-      "text-anchor": "middle",
-      "font-size": "52",
-      "font-family": "system-ui, sans-serif"
-    }, subject.symbol));
+    if (subject.image) {
+      svg.append(svgElement("image", {
+        href: subject.image,
+        x: String(subject.x - 38),
+        y: "81",
+        width: "76",
+        height: "76",
+        preserveAspectRatio: "xMidYMid slice",
+        "clip-path": `url(#subject-image-${seed}-${index})`
+      }));
+    } else {
+      svg.append(svgElement("text", {
+        x: String(subject.x),
+        y: "137",
+        "text-anchor": "middle",
+        "font-size": "52",
+        "font-family": "system-ui, sans-serif"
+      }, subject.symbol));
+    }
   });
   return svg;
 }

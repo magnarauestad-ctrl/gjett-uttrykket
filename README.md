@@ -16,16 +16,18 @@ Velg 2–6 lag ved å legge til eller fjerne lagnavn, og velg 1–20 runder per 
 
 ## Uttrykksbibliotek
 
-Biblioteket administreres på en egen side via **Åpne biblioteket**. Det inneholder som standard 27 personer/figurer, 40 aktiviteter og 38 steder — over 41 000 mulige kombinasjoner. Legg til eller fjern valg i hver liste; appen setter sammen fraser fra de tre listene. Den samme kombinasjonen trekkes ikke på nytt før mulighetene er brukt opp. Eldre lagrede bibliotek får de nye standardvalgene automatisk én gang, uten at egne valg eller tidligere slettinger av gamle standardvalg blir overskrevet.
+Biblioteket administreres på en egen side via **Åpne biblioteket**. Standardlisten inneholder 49 navngitte personer og figurer kjent fra barne- og ungdomskultur, 40 aktiviteter og 38 steder — 74 480 mulige kombinasjoner. Legg til eller fjern valg i hver liste; appen setter sammen fraser fra de tre listene. Den samme kombinasjonen trekkes ikke på nytt før mulighetene er brukt opp. Ved oppgradering erstattes de gamle generiske standardrollene med navngitte figurer; egne tilpassede valg beholdes.
 
-Illustrasjoner genereres lokalt som SVG-er når et nytt valg legges til og når et uttrykk trekkes. Appen bruker gjenkjente symboler når den finner et passende, ellers lager den en enkel standardillustrasjon med farger valgt fra teksten. Dette krever ikke AI-konto eller nettforbindelse. De automatiske symboltreffene er enkle; personlige figurer eller ord som ikke gjenkjennes, får en mer generell illustrasjon.
+Trykk **Bilde** ved et bibliotekvalg for å velge et bilde fra enheten. Bildet skaleres ned og lagres lokalt sammen med oppsettet, og brukes både i biblioteklisten og på uttrykkskortet. Du kan for eksempel lage et bilde i Gemini, laste det ned og velge filen her. Direkte Gemini-generering er ikke koblet til; det ville kreve en sikker backend for API-nøkkelen.
 
-Bibliotek, lagnavn og antall runder lagres automatisk i nettleserens lokale lagring. De er tilgjengelige fra begge appsidene i samme nettleser på samme adresse, men synkroniseres ikke til andre enheter. Hvis nettleserens lagrede nettstedsdata slettes, forsvinner også oppsettet. Ingen konto eller nettverkstilkobling er nødvendig for selve spillet.
+Illustrasjoner genereres lokalt som SVG-er når et nytt valg legges til og når et uttrykk trekkes. Appen bruker gjenkjente symboler når den finner et passende, ellers lager den en enkel standardillustrasjon med farger valgt fra teksten. Opplastede bilder begrenses til 480 piksler og komprimeres før de lagres i nettleseren. Dette krever ikke AI-konto eller nettforbindelse.
+
+Bibliotek, bilder, lagnavn og antall runder lagres automatisk i nettleserens lokale lagring. De er tilgjengelige fra begge appsidene i samme nettleser på samme adresse, men synkroniseres ikke til andre enheter. Hvis nettleserens lagrede nettstedsdata slettes, forsvinner også oppsettet. Ingen konto eller nettverkstilkobling er nødvendig for selve spillet.
 
 ## Tester
 
-Kjør logikktestene med:
+Kjør testene med:
 
 ```sh
-node --test game-logic.test.mjs
+node --test
 ```
