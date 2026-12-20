@@ -9,13 +9,17 @@ import { createSceneIllustration } from "./illustration.mjs";
 import {
   getLibraryForAudiences,
   getLibraryImage,
+  loadPromptHistory,
   loadSettings,
+  MAX_PROMPT_HISTORY,
+  savePromptHistory,
   saveSettings
 } from "./settings.mjs";
 
 const $ = id => document.getElementById(id);
 const loadedSettings = loadSettings();
 const settings = loadedSettings.settings;
+const loadedPromptHistory = loadPromptHistory(settings.library);
 let teams = settings.teams.slice();
 let teamTimesMs = [];
 let roundsCompleted = [];
@@ -25,6 +29,7 @@ let timerHandle = null;
 let turnStartedAt = null;
 let activePrompt = null;
 let usedPromptKeys = new Set();
+let recentPrompts = loadedPromptHistory.history;
 let roundFinished = false;
 
 function showSetupMessage(message = "") {
@@ -114,16 +119,10 @@ function renderScoreboard() {
     const name = document.createElement("span");
     name.className = "score-name";
     name.textContent = team;
-    const time = document.createElement("span");
-    time.className = "score-value";
-    const liveTime = timerHandle !== null && index === currentTeam && turnStartedAt !== null
-      ? Math.max(0, Date.now() - turnStartedAt)
-      : 0;
-    time.textContent = formatDuration((teamTimesMs[index] || 0) + liveTime);
     const rounds = document.createElement("span");
     rounds.className = "score-rounds";
     rounds.textContent = `${roundsCompleted[index] || 0}/${roundsPerTeam} runder`;
-    item.append(name, time, rounds);
+    item.append(name, rounds);
     board.append(item);
   });
   $("game-team-title").textContent = teams[currentTeam];
@@ -182,12 +181,17 @@ function startGame() {
   roundsCompleted = teams.map(() => 0);
   currentTeam = 0;
   usedPromptKeys = new Set();
+  const promptHistory = loadPromptHistory(settings.library);
+  recentPrompts = promptHistory.history;
+  if (promptHistory.error) setStorageNote(promptHistory.error);
   roundFinished = false;
   turnStartedAt = null;
   activePrompt = null;
   showSetupMessage();
   $("setup-screen").hidden = true;
   $("game-screen").hidden = false;
+  $("game-screen").classList.add("game-active");
+  $("round-actions").hidden = false;
   $("round-panel").hidden = false;
   $("results-panel").hidden = true;
   $("back-to-setup").textContent = "Avslutt spillet";
@@ -211,18 +215,21 @@ function startTurn() {
   timerHandle = window.setInterval(() => {
     const elapsed = Math.max(0, Date.now() - turnStartedAt);
     displayTime(elapsed);
-    renderScoreboard();
   }, 100);
 }
 
 function drawNewPrompt() {
   try {
-    activePrompt = drawPrompt(getLibraryForAudiences(settings), usedPromptKeys);
+    activePrompt = drawPrompt(getLibraryForAudiences(settings), usedPromptKeys, Math.random, recentPrompts);
   } catch (error) {
     $("round-status").textContent = error.message;
     return false;
   }
   usedPromptKeys.add(activePrompt.key);
+  recentPrompts.push(activePrompt);
+  if (recentPrompts.length > MAX_PROMPT_HISTORY) recentPrompts.shift();
+  const historyError = savePromptHistory(recentPrompts, settings.library);
+  if (historyError) setStorageNote(historyError);
   $("prompt-phrase").textContent = formatPhrase(activePrompt);
   const images = {
     people: getLibraryImage(settings, "people", activePrompt.person),
@@ -290,6 +297,8 @@ function advanceTeam() {
 
 function finishGame() {
   const winners = getWinningTeamIndices(teamTimesMs);
+  $("game-screen").classList.remove("game-active");
+  $("round-actions").hidden = true;
   $("round-panel").hidden = true;
   $("results-panel").hidden = false;
   $("back-to-setup").textContent = "Til oppsett";
@@ -313,6 +322,7 @@ function endGame() {
   if (timerHandle !== null) window.clearInterval(timerHandle);
   timerHandle = null;
   turnStartedAt = null;
+  $("game-screen").classList.remove("game-active");
   $("game-screen").hidden = true;
   $("setup-screen").hidden = false;
   $("round-panel").hidden = false;
@@ -373,6 +383,7 @@ $("audience-filter").querySelectorAll('input[type="checkbox"]').forEach(input =>
 });
 if (loadedSettings.error) setStorageNote(loadedSettings.error);
 if (loadedSettings.migrated) setStorageNote(saveSettings(settings));
+if (loadedPromptHistory.error) setStorageNote(loadedPromptHistory.error);
 const librarySummary = Object.values(settings.library).map(items => items.length);
 $("library-summary").textContent = `${librarySummary[0]} personer · ${librarySummary[1]} aktiviteter · ${librarySummary[2]} steder`;
 if ("serviceWorker" in navigator && location.protocol !== "file:") {

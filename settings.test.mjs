@@ -4,7 +4,11 @@ import {
   DEFAULT_SETTINGS,
   getLibraryForAudiences,
   getLibraryImage,
+  loadPromptHistory,
   loadSettings,
+  MAX_PROMPT_HISTORY,
+  PROMPT_HISTORY_STORAGE_KEY,
+  savePromptHistory,
   STORAGE_KEY
 } from "./settings.mjs";
 
@@ -27,11 +31,84 @@ function loadWithStoredSettings(storedSettings) {
   }
 }
 
+function withLocalStorage(initialValues, callback) {
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map(Object.entries(initialValues));
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem(key) {
+        return values.get(key) ?? null;
+      },
+      setItem(key, value) {
+        values.set(key, String(value));
+      }
+    }
+  });
+
+  try {
+    return callback(values);
+  } finally {
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  }
+}
+
 test("default people are named characters rather than generic roles", () => {
   const people = DEFAULT_SETTINGS.library.people;
   assert.ok(people.includes("Bluey"));
   assert.ok(people.includes("Kaptein Sabeltann"));
+  assert.ok(people.includes("Karsten fra Karsten og Petra"));
   assert.ok(!["Troll", "Heks", "Superhelt", "Astronaut"].some(name => people.includes(name)));
+});
+
+test("the expanded default library includes new choices across all categories", () => {
+  assert.ok(DEFAULT_SETTINGS.library.activities.includes("spiller volleyball"));
+  assert.ok(DEFAULT_SETTINGS.library.places.includes("i en badstue"));
+});
+
+test("library version 3 migration adds new defaults and preserves custom choices", () => {
+  const result = loadWithStoredSettings({
+    library: {
+      people: ["Min egen figur"],
+      activities: ["min egen aktivitet"],
+      places: ["mitt eget sted"]
+    },
+    libraryVersion: 3
+  });
+
+  assert.equal(result.migrated, true);
+  assert.equal(result.settings.libraryVersion, 4);
+  assert.ok(result.settings.library.people.includes("Min egen figur"));
+  assert.ok(result.settings.library.people.includes("Karsten fra Karsten og Petra"));
+  assert.ok(result.settings.library.activities.includes("min egen aktivitet"));
+  assert.ok(result.settings.library.activities.includes("spiller volleyball"));
+  assert.ok(result.settings.library.places.includes("mitt eget sted"));
+  assert.ok(result.settings.library.places.includes("i en badstue"));
+});
+
+test("prompt history is capped and ignores choices removed from the library", () => {
+  const library = {
+    people: Array.from({ length: MAX_PROMPT_HISTORY + 2 }, (_, index) => `Figur ${index}`),
+    activities: ["danser"],
+    places: ["på stranden"]
+  };
+  const history = library.people.map(person => ({
+    person,
+    activity: "danser",
+    place: "på stranden"
+  }));
+  history.push({ person: "Fjernet figur", activity: "danser", place: "på stranden" });
+
+  withLocalStorage({}, values => {
+    assert.equal(savePromptHistory(history, library), "");
+    const loaded = loadPromptHistory(library);
+    assert.equal(loaded.error, "");
+    assert.equal(loaded.history.length, MAX_PROMPT_HISTORY);
+    assert.equal(loaded.history[0].person, "Figur 2");
+    assert.ok(!loaded.history.some(prompt => prompt.person === "Fjernet figur"));
+    assert.ok(values.has(PROMPT_HISTORY_STORAGE_KEY));
+  });
 });
 
 test("library version 2 migration replaces generic defaults and preserves custom entries", () => {
@@ -53,7 +130,7 @@ test("library version 2 migration replaces generic defaults and preserves custom
   });
 
   assert.equal(result.migrated, true);
-  assert.equal(result.settings.libraryVersion, 3);
+  assert.equal(result.settings.libraryVersion, 4);
   assert.ok(result.settings.library.people.includes("Egen figur"));
   assert.ok(result.settings.library.people.includes("Bluey"));
   assert.ok(!result.settings.library.people.includes("Troll"));

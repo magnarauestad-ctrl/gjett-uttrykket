@@ -26,6 +26,52 @@ test("draws an unused combination, then reshuffles after every combination is us
   assert.equal(recycled.place, "C");
 });
 
+test("avoids repeating recent people, activities, and places when alternatives exist", () => {
+  const library = {
+    people: ["A", "B", "C"],
+    activities: ["X", "Y", "Z"],
+    places: ["One", "Two", "Three"]
+  };
+  const recent = [
+    { person: "A", activity: "X", place: "One" },
+    { person: "B", activity: "Y", place: "Two" }
+  ];
+
+  assert.deepEqual(
+    drawPrompt(library, new Set(), () => 0, recent),
+    { person: "C", activity: "Z", place: "Three", key: phraseKey("C", "Z", "Three") }
+  );
+});
+
+test("avoids components from recent games before relaxing to older choices", () => {
+  const library = {
+    people: ["A", "B", "C", "D", "E"],
+    activities: ["W", "X", "Y", "Z", "Q"],
+    places: ["One", "Two", "Three", "Four", "Five"]
+  };
+  const history = [
+    { person: "A", activity: "W", place: "One" },
+    { person: "B", activity: "X", place: "Two" },
+    { person: "C", activity: "Y", place: "Three" },
+    { person: "D", activity: "Z", place: "Four" }
+  ];
+
+  assert.deepEqual(
+    drawPrompt(library, new Set(), () => 0, history),
+    { person: "E", activity: "Q", place: "Five", key: phraseKey("E", "Q", "Five") }
+  );
+});
+
+test("relaxes variety constraints for small libraries without repeating the latest item", () => {
+  const library = { people: ["A", "B"], activities: ["X"], places: ["One"] };
+  const recent = [
+    { person: "A", activity: "X", place: "One" },
+    { person: "B", activity: "X", place: "One" }
+  ];
+
+  assert.equal(drawPrompt(library, new Set(), () => 0, recent).person, "A");
+});
+
 test("cycles from the last team to the first", () => {
   assert.equal(nextTeamIndex(1, 2), 0);
   assert.equal(nextTeamIndex(2, 3), 0);

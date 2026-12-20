@@ -1,4 +1,6 @@
 export const STORAGE_KEY = "gjett-uttrykket-v1";
+export const PROMPT_HISTORY_STORAGE_KEY = "gjett-uttrykket-prompt-history-v1";
+export const MAX_PROMPT_HISTORY = 18;
 export const MAX_LIBRARY_IMAGE_DATA_URL_LENGTH = 180_000;
 export const MAX_LIBRARY_IMAGES_TOTAL_LENGTH = 2_500_000;
 
@@ -17,7 +19,7 @@ export const AUDIENCES = [
 const EMPTY_LIBRARY_IMAGES = Object.fromEntries(CATEGORIES.map(({ key }) => [key, {}]));
 const EMPTY_LIBRARY_AUDIENCES = Object.fromEntries(CATEGORIES.map(({ key }) => [key, {}]));
 const IMAGE_DATA_URL_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
-const LIBRARY_VERSION = 3;
+const LIBRARY_VERSION = 4;
 
 export function libraryImageKey(value) {
   return value.trim().toLocaleLowerCase("no");
@@ -38,6 +40,54 @@ export function getLibraryForAudiences(settings, audiences = settings.activeAudi
       return !audience || selected.size === 0 || selected.has(audience);
     })
   ]));
+}
+
+function normalizePromptHistory(history, library) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter(prompt =>
+      prompt &&
+      typeof prompt === "object" &&
+      !Array.isArray(prompt) &&
+      library.people.includes(prompt.person) &&
+      library.activities.includes(prompt.activity) &&
+      library.places.includes(prompt.place)
+    )
+    .slice(-MAX_PROMPT_HISTORY)
+    .map(({ person, activity, place }) => ({ person, activity, place }));
+}
+
+export function loadPromptHistory(library) {
+  let raw;
+  try {
+    raw = localStorage.getItem(PROMPT_HISTORY_STORAGE_KEY);
+  } catch (error) {
+    return { history: [], error: `Tidligere uttrykk kunne ikke leses: ${error.message}` };
+  }
+  if (!raw) return { history: [], error: "" };
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    return { history: [], error: `Lagret uttrykkshistorikk kunne ikke leses: ${error.message}` };
+  }
+  if (!Array.isArray(parsed)) {
+    return { history: [], error: "Lagret uttrykkshistorikk hadde feil format." };
+  }
+  return { history: normalizePromptHistory(parsed, library), error: "" };
+}
+
+export function savePromptHistory(history, library) {
+  try {
+    localStorage.setItem(
+      PROMPT_HISTORY_STORAGE_KEY,
+      JSON.stringify(normalizePromptHistory(history, library))
+    );
+    return "";
+  } catch (error) {
+    return `Uttrykkshistorikken kunne ikke lagres: ${error.message}`;
+  }
 }
 
 const NAMED_PEOPLE = [
@@ -119,6 +169,39 @@ const LIBRARY_V2_ADDITIONS = {
   ]
 };
 
+const LIBRARY_V4_ADDITIONS = {
+  people: [
+    "Karsten fra Karsten og Petra", "Petra fra Karsten og Petra", "Knerten", "Solan Gundersen",
+    "Ludvig fra Flåklypa", "Reodor Felgen", "Karius", "Baktus", "Teskjekjerringa", "Alfons Åberg",
+    "Mamma Mø", "Kråka fra Mamma Mø", "Bamse", "Onkel Skrue", "Svampebob Firkant", "Patrick Stjerne",
+    "Shrek", "Fiona", "Eselet fra Shrek", "Asterix", "Obelix", "Tintin", "Kaptein Haddock", "Garfield",
+    "Snoopy", "Charlie Brown", "Willy Wonka", "Matilda", "Mowgli", "Po fra Kung Fu Panda",
+    "Darth Vader", "Yoda", "Luke Skywalker", "Grogu", "Iron Man", "Hulk", "Wonder Woman",
+    "Katniss Everdeen", "Percy Jackson", "Lara Croft"
+  ],
+  activities: [
+    "spiller badminton", "bygger et LEGO-tårn", "lager et papirfly", "hopper paradis", "spiller volleyball",
+    "spiller håndball", "spiller innebandy", "kaster på blink", "lager pannekaker", "pakker inn en gave",
+    "måker snø", "lager en snøengel", "bygger sandslott", "fisker fra en brygge", "går på skattejakt",
+    "løser en Rubiks kube", "finner på en dans", "øver på å plystre",
+    "pynter en bursdagskake", "gir en hund et bad", "stabler kopper", "tar på seg altfor store sko",
+    "går baklengs", "går som en pingvin", "prøver å fange en såpeboble", "bretter en origami-fugl",
+    "spiller et dataspill", "skater i en rampe", "rigger opp et telt", "griller pølser",
+    "lager frokost på senga", "vanner planter", "danser limbo", "bærer en stabel bøker",
+    "går på line", "holder en paraply i storm"
+  ],
+  places: [
+    "i en badstue", "på en ferje", "i et akvarium", "i en skolegård", "på en lekeplass",
+    "på et kjøpesenter", "på en flyplass", "i en frisørsalong", "på et sykehus", "i et drivhus",
+    "ved et fossefall", "på en campingplass", "i en campingvogn", "i en gymsal", "på en byggeplass",
+    "i en klatrepark", "i et planetarium", "i en skøytehall", "på en brygge", "i en konsertsal",
+    "i et bakeri", "på en takterrasse", "i en hage", "på en savanne", "i en ørken",
+    "på en islagt innsjø", "i en skyskraper", "på en gårdsplass", "på et hotellrom",
+    "på en skogssti", "i en tunnel", "på et stadion",
+    "i en svømmehall", "på en fjellhytte", "i en kolonihage", "på en fergekai"
+  ]
+};
+
 const LEGACY_DEFAULT_PEOPLE = new Set([
   "Julenissen", "Albert Einstein", "Pippi Langstrømpe", "Sherlock Holmes", "Mona Lisa", "Taylor Swift", "Donald Duck",
   ...LIBRARY_V2_ADDITIONS.people
@@ -138,9 +221,9 @@ function uniqueItems(items) {
 
 function defaultLibrary() {
   return {
-    people: uniqueItems(NAMED_PEOPLE),
-    activities: uniqueItems([...BASE_LIBRARY.activities, ...LIBRARY_V2_ADDITIONS.activities]),
-    places: uniqueItems([...BASE_LIBRARY.places, ...LIBRARY_V2_ADDITIONS.places])
+    people: uniqueItems([...NAMED_PEOPLE, ...LIBRARY_V4_ADDITIONS.people]),
+    activities: uniqueItems([...BASE_LIBRARY.activities, ...LIBRARY_V2_ADDITIONS.activities, ...LIBRARY_V4_ADDITIONS.activities]),
+    places: uniqueItems([...BASE_LIBRARY.places, ...LIBRARY_V2_ADDITIONS.places, ...LIBRARY_V4_ADDITIONS.places])
   };
 }
 
@@ -223,11 +306,18 @@ export function loadSettings() {
       settings.library[key] = uniqueItems([...currentItems, ...LIBRARY_V2_ADDITIONS[key]]);
     }
   }
-  if (oldLibraryVersion < LIBRARY_VERSION && settings.library.people.length > 0) {
+  if (oldLibraryVersion < 3 && settings.library.people.length > 0) {
     settings.library.people = uniqueItems([
       ...settings.library.people.filter(item => !LEGACY_DEFAULT_PEOPLE.has(item.toLocaleLowerCase("no"))),
       ...NAMED_PEOPLE
     ]);
+  }
+  if (oldLibraryVersion < 4) {
+    for (const { key } of CATEGORIES) {
+      const currentItems = settings.library[key];
+      if (currentItems.length === 0) continue;
+      settings.library[key] = uniqueItems([...currentItems, ...LIBRARY_V4_ADDITIONS[key]]);
+    }
   }
   for (const { key } of CATEGORIES) {
     const itemKeys = new Set(settings.library[key].map(libraryImageKey));

@@ -2,15 +2,11 @@ export function phraseKey(person, activity, place) {
   return JSON.stringify([person, activity, place]);
 }
 
-export function drawPrompt(library, usedKeys = new Set(), random = Math.random) {
-  const { people, activities, places } = library;
-  if (![people, activities, places].every(items => Array.isArray(items) && items.length > 0)) {
-    throw new Error("Hver uttrykksliste må inneholde minst ett valg.");
-  }
+const PROMPT_PARTS = ["person", "activity", "place"];
 
+function drawFromPools(pools, usedKeys, random) {
+  const [people, activities, places] = pools;
   const total = people.length * activities.length * places.length;
-  if (usedKeys.size >= total) usedKeys.clear();
-
   for (let attempt = 0; attempt < Math.min(total, 80); attempt++) {
     const person = people[Math.floor(random() * people.length)];
     const activity = activities[Math.floor(random() * activities.length)];
@@ -26,6 +22,31 @@ export function drawPrompt(library, usedKeys = new Set(), random = Math.random) 
         if (!usedKeys.has(key)) return { person, activity, place, key };
       }
     }
+  }
+  return null;
+}
+
+export function drawPrompt(library, usedKeys = new Set(), random = Math.random, recentPrompts = []) {
+  const { people, activities, places } = library;
+  if (![people, activities, places].every(items => Array.isArray(items) && items.length > 0)) {
+    throw new Error("Hver uttrykksliste må inneholde minst ett valg.");
+  }
+
+  const total = people.length * activities.length * places.length;
+  if (usedKeys.size >= total) usedKeys.clear();
+
+  const history = Array.isArray(recentPrompts) ? recentPrompts : [];
+  const lookbacks = [...new Set([18, 8, 2, 1, 0].map(count => Math.min(count, history.length)))];
+  for (const lookback of lookbacks) {
+    const recent = lookback === 0 ? [] : history.slice(-lookback);
+    const pools = PROMPT_PARTS.map((part, index) => {
+      const values = [people, activities, places][index];
+      const recentValues = new Set(recent.map(prompt => prompt[part]));
+      return values.filter(value => !recentValues.has(value));
+    });
+    if (pools.some(pool => pool.length === 0)) continue;
+    const prompt = drawFromPools(pools, usedKeys, random);
+    if (prompt) return prompt;
   }
 
   throw new Error("Fant ikke et nytt uttrykk i biblioteket.");
