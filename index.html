@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#193b35">
+  <meta name="theme-color" content="#111322">
   <meta name="description" content="Et lagspill der dere forklarer og gjetter hvem som gjør hva og hvor.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -23,7 +23,7 @@
   <main>
     <section id="setup-screen" class="screen">
       <div class="intro">
-        <p class="eyebrow">ET LAGSPILL FOR MOBIL</p>
+        <p class="eyebrow">ET LAGSPILL FOR ALLE</p>
         <h1>Forklar. Gjett.<br><em>Slå klokka.</em></h1>
         <p>Forklar uttrykkene på tur. Laget som bruker minst samlet tid på alle rundene, vinner.</p>
       </div>
@@ -34,12 +34,22 @@
             <span class="step">01</span>
             <div><h2 id="team-heading">Lag og runder</h2><p>Velg 2–6 lag. Alle får like mange turer.</p></div>
           </div>
-          <label for="team-name">Lagnavn</label>
+          <label for="team-name">Legg til lag</label>
           <div class="add-row">
             <input id="team-name" type="text" maxlength="24" placeholder="Skriv et lagnavn" autocomplete="off">
             <button type="button" class="secondary" id="add-team">Legg til</button>
           </div>
-          <ul id="teams-list" class="teams-list" aria-label="Lag"></ul>
+          <ul id="teams-list" class="teams-list" aria-label="Lag, trykk i navnet for å redigere"></ul>
+          <p class="small team-edit-help">Trykk på lagnavnet for å endre det. Endringene lagres automatisk.</p>
+          <fieldset id="audience-filter" class="audience-filter">
+            <legend>Hvem spiller?</legend>
+            <p class="small">Velg grupper for å bruke valg merket for dem, pluss «Alle aldre». Uten valg brukes hele biblioteket.</p>
+            <div class="audience-options">
+              <label class="audience-option"><input type="checkbox" value="children"> Barn</label>
+              <label class="audience-option"><input type="checkbox" value="teens"> Ungdom</label>
+              <label class="audience-option"><input type="checkbox" value="adults"> Voksne</label>
+            </div>
+          </fieldset>
           <label for="round-count">Runder per lag</label>
           <input id="round-count" type="number" value="3" min="1" max="20" step="1">
           <p class="small round-help">Tiden går gjennom hele turen og stopper når laget har gjettet frasen riktig. «Nytt uttrykk» lar tiden fortsette.</p>

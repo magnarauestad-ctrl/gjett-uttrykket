@@ -8,7 +8,14 @@ export const CATEGORIES = [
   { key: "places", label: "Steder", placeholder: "Legg til et sted" }
 ];
 
+export const AUDIENCES = [
+  { key: "children", label: "Barn" },
+  { key: "teens", label: "Ungdom" },
+  { key: "adults", label: "Voksne" }
+];
+
 const EMPTY_LIBRARY_IMAGES = Object.fromEntries(CATEGORIES.map(({ key }) => [key, {}]));
+const EMPTY_LIBRARY_AUDIENCES = Object.fromEntries(CATEGORIES.map(({ key }) => [key, {}]));
 const IMAGE_DATA_URL_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 const LIBRARY_VERSION = 3;
 
@@ -18,6 +25,19 @@ export function libraryImageKey(value) {
 
 export function getLibraryImage(settings, category, value) {
   return settings.libraryImages?.[category]?.[libraryImageKey(value)] || "";
+}
+
+export function getLibraryForAudiences(settings, audiences = settings.activeAudiences) {
+  const selected = new Set(AUDIENCES
+    .map(({ key }) => key)
+    .filter(key => Array.isArray(audiences) && audiences.includes(key)));
+  return Object.fromEntries(CATEGORIES.map(({ key }) => [
+    key,
+    settings.library[key].filter(value => {
+      const audience = settings.libraryAudiences?.[key]?.[libraryImageKey(value)];
+      return !audience || selected.size === 0 || selected.has(audience);
+    })
+  ]));
 }
 
 const NAMED_PEOPLE = [
@@ -127,6 +147,8 @@ function defaultLibrary() {
 export const DEFAULT_SETTINGS = {
   library: defaultLibrary(),
   libraryImages: EMPTY_LIBRARY_IMAGES,
+  libraryAudiences: EMPTY_LIBRARY_AUDIENCES,
+  activeAudiences: [],
   teams: ["Lag 1", "Lag 2"],
   roundsPerTeam: 3,
   libraryVersion: LIBRARY_VERSION
@@ -170,6 +192,21 @@ export function loadSettings() {
       ));
     }
   }
+  const audienceKeys = new Set(AUDIENCES.map(({ key }) => key));
+  if (parsed.libraryAudiences && typeof parsed.libraryAudiences === "object") {
+    for (const { key } of CATEGORIES) {
+      const audiences = parsed.libraryAudiences[key];
+      if (!audiences || typeof audiences !== "object" || Array.isArray(audiences)) continue;
+      settings.libraryAudiences[key] = Object.fromEntries(Object.entries(audiences).filter(([item, audience]) =>
+        item === libraryImageKey(item) &&
+        item.length <= 60 &&
+        audienceKeys.has(audience)
+      ));
+    }
+  }
+  if (Array.isArray(parsed.activeAudiences)) {
+    settings.activeAudiences = [...new Set(parsed.activeAudiences.filter(audience => audienceKeys.has(audience)))];
+  }
   if (Array.isArray(parsed.teams)) {
     const savedTeams = uniqueItems(parsed.teams).filter(name => name.length <= 24).slice(0, 6);
     if (savedTeams.length >= 2) settings.teams = savedTeams;
@@ -195,6 +232,8 @@ export function loadSettings() {
   for (const { key } of CATEGORIES) {
     const itemKeys = new Set(settings.library[key].map(libraryImageKey));
     settings.libraryImages[key] = Object.fromEntries(Object.entries(settings.libraryImages[key])
+      .filter(([item]) => itemKeys.has(item)));
+    settings.libraryAudiences[key] = Object.fromEntries(Object.entries(settings.libraryAudiences[key])
       .filter(([item]) => itemKeys.has(item)));
   }
   settings.libraryVersion = LIBRARY_VERSION;

@@ -6,7 +6,12 @@ import {
   nextTeamIndex
 } from "./game-logic.mjs";
 import { createSceneIllustration } from "./illustration.mjs";
-import { getLibraryImage, loadSettings, saveSettings } from "./settings.mjs";
+import {
+  getLibraryForAudiences,
+  getLibraryImage,
+  loadSettings,
+  saveSettings
+} from "./settings.mjs";
 
 const $ = id => document.getElementById(id);
 const loadedSettings = loadSettings();
@@ -52,8 +57,42 @@ function renderTeams() {
   teams.forEach((team, index) => {
     const item = document.createElement("li");
     item.className = "team-item";
-    const name = document.createElement("span");
-    name.textContent = team;
+    const name = document.createElement("input");
+    name.type = "text";
+    name.className = "team-name-input";
+    name.value = team;
+    name.maxLength = 24;
+    name.autocomplete = "off";
+    name.setAttribute("aria-label", `Lagnavn for lag ${index + 1}`);
+    name.addEventListener("change", () => {
+      const currentName = teams[index];
+      const updatedName = name.value.trim();
+      if (!updatedName) {
+        name.value = currentName;
+        showSetupMessage("Lagnavnet kan ikke være tomt.");
+        return;
+      }
+      if (teams.some((existing, teamIndex) =>
+        teamIndex !== index && existing.toLocaleLowerCase("no") === updatedName.toLocaleLowerCase("no")
+      )) {
+        name.value = currentName;
+        showSetupMessage("Dette lagnavnet finnes allerede.");
+        return;
+      }
+      if (updatedName !== currentName) {
+        teams[index] = updatedName;
+        showSetupMessage();
+        saveData();
+        renderTeams();
+      }
+    });
+    name.addEventListener("keydown", event => {
+      if (event.key === "Enter") name.blur();
+      if (event.key === "Escape") {
+        name.value = teams[index];
+        name.blur();
+      }
+    });
     item.append(name);
     if (teams.length > 2) {
       item.append(createIconButton(`Fjern ${team}`, () => {
@@ -128,8 +167,9 @@ function startGame() {
     showSetupMessage("Legg til minst to lag før dere starter.");
     return;
   }
-  if (Object.values(settings.library).some(items => items.length === 0)) {
-    showSetupMessage("Legg minst ett valg i hver av de tre listene.");
+  const promptLibrary = getLibraryForAudiences(settings);
+  if (Object.values(promptLibrary).some(items => items.length === 0)) {
+    showSetupMessage("Biblioteket mangler valg for en valgt aldersgruppe. Endre filteret eller aldersmerkingene.");
     return;
   }
   const selectedRounds = Number($("round-count").value);
@@ -177,7 +217,7 @@ function startTurn() {
 
 function drawNewPrompt() {
   try {
-    activePrompt = drawPrompt(settings.library, usedPromptKeys);
+    activePrompt = drawPrompt(getLibraryForAudiences(settings), usedPromptKeys);
   } catch (error) {
     $("round-status").textContent = error.message;
     return false;
@@ -317,11 +357,20 @@ $("round-count").addEventListener("input", () => {
     saveData();
   }
 });
+$("audience-filter").addEventListener("change", () => {
+  settings.activeAudiences = [...$("audience-filter").querySelectorAll('input[type="checkbox"]:checked')]
+    .map(input => input.value);
+  saveData();
+  showSetupMessage();
+});
 $("start-game").addEventListener("click", startGame);
 $("back-to-setup").addEventListener("click", endGame);
 
 renderTeams();
 $("round-count").value = String(roundsPerTeam);
+$("audience-filter").querySelectorAll('input[type="checkbox"]').forEach(input => {
+  input.checked = settings.activeAudiences.includes(input.value);
+});
 if (loadedSettings.error) setStorageNote(loadedSettings.error);
 if (loadedSettings.migrated) setStorageNote(saveSettings(settings));
 const librarySummary = Object.values(settings.library).map(items => items.length);

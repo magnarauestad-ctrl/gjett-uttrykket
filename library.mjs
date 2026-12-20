@@ -1,5 +1,6 @@
 import { createLibraryIcon } from "./illustration.mjs";
 import {
+  AUDIENCES,
   CATEGORIES,
   getLibraryImage,
   libraryImageKey,
@@ -151,6 +152,26 @@ function renderLibrary() {
       }
       const text = document.createElement("span");
       text.textContent = value;
+      const audienceSelect = document.createElement("select");
+      audienceSelect.className = "audience-select";
+      audienceSelect.setAttribute("aria-label", `Aldersgruppe for ${value}`);
+      const allAges = document.createElement("option");
+      allAges.value = "all";
+      allAges.textContent = "Alle aldre";
+      audienceSelect.append(allAges);
+      for (const audience of AUDIENCES) {
+        const option = document.createElement("option");
+        option.value = audience.key;
+        option.textContent = audience.label;
+        audienceSelect.append(option);
+      }
+      audienceSelect.value = settings.libraryAudiences[category.key][libraryImageKey(value)] || "all";
+      audienceSelect.addEventListener("change", () => {
+        const itemKey = libraryImageKey(value);
+        if (audienceSelect.value === "all") delete settings.libraryAudiences[category.key][itemKey];
+        else settings.libraryAudiences[category.key][itemKey] = audienceSelect.value;
+        persistSettings();
+      });
       const imageInput = document.createElement("input");
       imageInput.type = "file";
       imageInput.accept = "image/*";
@@ -167,7 +188,7 @@ function renderLibrary() {
       imageButton.textContent = image ? "Bytt" : "Bilde";
       imageButton.setAttribute("aria-label", `${image ? "Bytt" : "Velg"} bilde for ${value}`);
       imageButton.addEventListener("click", () => imageInput.click());
-      item.append(text, imageButton, imageInput);
+      item.append(text, audienceSelect, imageButton, imageInput);
       if (image) {
         const removeImageButton = document.createElement("button");
         removeImageButton.type = "button";
@@ -183,6 +204,7 @@ function renderLibrary() {
       }
       item.append(createIconButton(`Fjern ${value}`, () => {
         delete settings.libraryImages[category.key][libraryImageKey(value)];
+        delete settings.libraryAudiences[category.key][libraryImageKey(value)];
         settings.library[category.key].splice(index, 1);
         renderLibrary();
         persistSettings();
