@@ -16,6 +16,10 @@ Velg 2–6 lag ved å legge til eller fjerne lagnavn. Trykk på et lagnavn i lis
 
 I oppsettet kan dere velge om barn, ungdom eller voksne spiller. Merk bibliotekvalg med en aldersgruppe på bibliotekssiden; valg merket «Alle aldre» er alltid med. Uten valgte grupper brukes hele biblioteket.
 
+I oppsettet under **Skjerm og tilgjengelighet** kan dere slå på større tekst, høyere kontrast og redusert bevegelse. Spillvisningen viser samlet rundefremdrift, skjuler hjelpetekst mens klokka går og forsøker å holde skjermen våken der nettleseren støtter det. Hvis skjermvåken-funksjonen ikke er tilgjengelig, vises en melding.
+
+Under **Lyd og varsler** kan spilllydene og tidspresslyden slås av hver for seg. Korte toner genereres lokalt i nettleseren med Web Audio; tidspresslyden starter etter 20 sekunder og kommer gradvis oftere. Lydene krever at nettleseren tillater lyd etter en brukerhandling.
+
 ## Uttrykksbibliotek
 
 Biblioteket administreres på en egen side via **Åpne biblioteket**. Standardlisten inneholder 89 navngitte personer og figurer, 76 aktiviteter og 74 steder — 500 536 mulige kombinasjoner. Legg til eller fjern valg i hver liste; appen setter sammen fraser fra de tre listene. Den samme kombinasjonen trekkes ikke på nytt før mulighetene er brukt opp. Appen husker også de siste 18 uttrykkene på enheten og prøver å unngå at person, aktivitet eller sted går igjen fra spill til spill. Hvis et lite eller aldersfiltrert bibliotek ikke har nok alternativer, lempes begrensningen gradvis. Merk hvert valg som «Alle aldre», «Barn», «Ungdom» eller «Voksne» for å tilpasse spillet til gruppen. Nye standardvalg legges til ved oppgradering uten å fjerne egne tilpassede valg.

@@ -31,6 +31,13 @@ let activePrompt = null;
 let usedPromptKeys = new Set();
 let recentPrompts = loadedPromptHistory.history;
 let roundFinished = false;
+let screenWakeLock = null;
+let wakeLockRequestVersion = 0;
+let wakeLockPending = false;
+let audioContext = null;
+let audioResumePromise = null;
+let nextStressCueAt = 20_000;
+const gameNotices = new Map();
 
 function showSetupMessage(message = "") {
   $("setup-message").textContent = message;
@@ -44,6 +51,176 @@ function saveData() {
   settings.teams = teams;
   settings.roundsPerTeam = roundsPerTeam;
   setStorageNote(saveSettings(settings));
+}
+
+function applyAccessibilitySettings() {
+  document.documentElement.classList.toggle("large-text", settings.accessibility.largeText);
+  document.documentElement.classList.toggle("high-contrast", settings.accessibility.highContrast);
+  document.documentElement.classList.toggle("reduce-motion", settings.accessibility.reducedMotion);
+}
+
+function scrollToTop() {
+  window.scrollTo({
+    top: 0,
+    behavior: settings.accessibility.reducedMotion ? "auto" : "smooth"
+  });
+}
+
+function setGameNotice(source, message = "") {
+  if (message) gameNotices.set(source, message);
+  else gameNotices.delete(source);
+  const notice = $("game-notice");
+  notice.textContent = [...gameNotices.values()].join(" ");
+  notice.hidden = gameNotices.size === 0;
+}
+
+function clearGameNotices() {
+  gameNotices.clear();
+  $("game-notice").textContent = "";
+  $("game-notice").hidden = true;
+}
+
+function initializeAudio() {
+  if (!settings.audio.enabled) {
+    setGameNotice("audio");
+    return;
+  }
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) {
+    setGameNotice("audio", "Denne nettleseren støtter ikke spilllyder.");
+    return;
+  }
+  try {
+    audioContext ??= new AudioContextConstructor();
+    void resumeAudioContext();
+  } catch (error) {
+    setGameNotice("audio", `Spilllydene kunne ikke startes: ${error.message}`);
+  }
+}
+
+function resumeAudioContext() {
+  if (!audioContext) return Promise.resolve(false);
+  if (audioContext.state === "running") return Promise.resolve(true);
+  if (audioResumePromise) return audioResumePromise;
+  try {
+    audioResumePromise = audioContext.resume()
+      .then(() => {
+        const isRunning = audioContext.state === "running";
+        if (isRunning) setGameNotice("audio");
+        return isRunning;
+      })
+      .catch(error => {
+        setGameNotice("audio", `Spilllydene kunne ikke startes: ${error.message}`);
+        return false;
+      })
+      .finally(() => {
+        audioResumePromise = null;
+      });
+    return audioResumePromise;
+  } catch (error) {
+    setGameNotice("audio", `Spilllydene kunne ikke startes: ${error.message}`);
+    return Promise.resolve(false);
+  }
+}
+
+function scheduleTone(frequency, offset, duration, volume, waveform = "sine", endFrequency = frequency) {
+  if (!audioContext || audioContext.state !== "running") return;
+  const start = audioContext.currentTime + offset;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  if (endFrequency !== frequency) {
+    oscillator.frequency.linearRampToValueAtTime(endFrequency, start + duration);
+  }
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.01);
+}
+
+function playAudioCue(cue) {
+  if (!settings.audio.enabled || !audioContext) return;
+  if (cue === "stress" && !settings.audio.stressCue) return;
+  if (audioContext.state !== "running") {
+    void resumeAudioContext().then(isRunning => {
+      if (isRunning) playAudioCue(cue);
+    });
+    return;
+  }
+  try {
+    if (cue === "stress") {
+      scheduleTone(820, 0, 0.06, 0.012, "triangle", 720);
+    } else if (cue === "prompt") {
+      scheduleTone(520, 0, 0.12, 0.028, "sine", 760);
+    } else if (cue === "next-team") {
+      scheduleTone(430, 0, 0.055, 0.018, "triangle");
+      scheduleTone(350, 0.09, 0.055, 0.018, "triangle");
+    } else if (cue === "correct") {
+      scheduleTone(590, 0, 0.19, 0.032, "sine", 740);
+      scheduleTone(740, 0.12, 0.21, 0.028, "sine", 990);
+    } else if (cue === "finish") {
+      scheduleTone(523, 0.24, 0.2, 0.028);
+      scheduleTone(659, 0.39, 0.2, 0.028);
+      scheduleTone(784, 0.54, 0.28, 0.028);
+    }
+  } catch (error) {
+    setGameNotice("audio", `Spilllyden kunne ikke spilles: ${error.message}`);
+  }
+}
+
+async function requestScreenWakeLock() {
+  if (screenWakeLock || wakeLockPending) return;
+  if (document.visibilityState !== "visible") return;
+  const requestVersion = ++wakeLockRequestVersion;
+  if (!("wakeLock" in navigator)) {
+    setGameNotice("wake-lock", "Denne nettleseren kan ikke holde skjermen våken under spillet.");
+    return;
+  }
+
+  wakeLockPending = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (requestVersion !== wakeLockRequestVersion ||
+        !$("game-screen").classList.contains("game-active")) {
+      await lock.release();
+      return;
+    }
+    screenWakeLock = lock;
+    setGameNotice("wake-lock");
+    lock.addEventListener("release", () => {
+      if (screenWakeLock !== lock) return;
+      screenWakeLock = null;
+      if (document.visibilityState === "visible" &&
+          $("game-screen").classList.contains("game-active")) {
+        void requestScreenWakeLock();
+      }
+    });
+  } catch (error) {
+    if (requestVersion === wakeLockRequestVersion) {
+      setGameNotice("wake-lock", `Skjermen kunne ikke holdes våken: ${error.message}`);
+    }
+  } finally {
+    if (requestVersion === wakeLockRequestVersion) wakeLockPending = false;
+  }
+}
+
+function releaseScreenWakeLock() {
+  wakeLockRequestVersion++;
+  wakeLockPending = false;
+  const lock = screenWakeLock;
+  screenWakeLock = null;
+  if (!lock) return;
+  try {
+    lock.release().catch(error => {
+      setGameNotice("wake-lock", `Skjermlåsen kunne ikke avsluttes: ${error.message}`);
+    });
+  } catch (error) {
+    setGameNotice("wake-lock", `Skjermlåsen kunne ikke avsluttes: ${error.message}`);
+  }
 }
 
 function createIconButton(label, action) {
@@ -127,6 +304,14 @@ function renderScoreboard() {
   });
   $("game-team-title").textContent = teams[currentTeam];
   $("round-progress").textContent = `Tur ${Math.min((roundsCompleted[currentTeam] || 0) + 1, roundsPerTeam)} av ${roundsPerTeam}`;
+  const completed = roundsCompleted.reduce((sum, count) => sum + count, 0);
+  const total = teams.length * roundsPerTeam;
+  const progressBar = $("game-progress-bar");
+  progressBar.setAttribute("aria-valuemax", String(total));
+  progressBar.setAttribute("aria-valuenow", String(completed));
+  progressBar.setAttribute("aria-valuetext", `${completed} av ${total} turer fullført`);
+  $("game-progress-label").textContent = `${completed} av ${total} turer fullført`;
+  $("game-progress-fill").style.width = `${(completed / total) * 100}%`;
 }
 
 function displayTime(milliseconds) {
@@ -191,6 +376,9 @@ function startGame() {
   $("setup-screen").hidden = true;
   $("game-screen").hidden = false;
   $("game-screen").classList.add("game-active");
+  clearGameNotices();
+  initializeAudio();
+  void requestScreenWakeLock();
   $("round-actions").hidden = false;
   $("round-panel").hidden = false;
   $("results-panel").hidden = true;
@@ -201,20 +389,29 @@ function startGame() {
   showStartAction();
   renderScoreboard();
   saveData();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  scrollToTop();
 }
 
 function startTurn() {
   if (roundFinished || timerHandle !== null) return;
   if (!drawNewPrompt()) return;
+  initializeAudio();
+  playAudioCue("prompt");
   roundFinished = false;
+  $("game-screen").classList.add("turn-running");
   turnStartedAt = Date.now();
+  nextStressCueAt = 20_000;
   displayTime(0);
   $("round-status").textContent = `Forklar uttrykket til ${teams[currentTeam]}!`;
   showActiveTurnActions();
   timerHandle = window.setInterval(() => {
+    if (roundFinished || timerHandle === null) return;
     const elapsed = Math.max(0, Date.now() - turnStartedAt);
     displayTime(elapsed);
+    if (settings.audio.stressCue && elapsed >= nextStressCueAt) {
+      playAudioCue("stress");
+      nextStressCueAt = elapsed + (elapsed < 40_000 ? 10_000 : 5_000);
+    }
   }, 100);
 }
 
@@ -245,12 +442,29 @@ function drawNewPrompt() {
     parts.append(part);
   }
   $("prompt-area").hidden = false;
+  fitPromptPhrase();
   return true;
+}
+
+function fitPromptPhrase() {
+  const phrase = $("prompt-phrase");
+  if (!phrase.textContent || $("prompt-area").hidden) return;
+  phrase.style.fontSize = "";
+  let fontSize = Number.parseFloat(getComputedStyle(phrase).fontSize);
+  const minimumSize = settings.accessibility.largeText ? 21 : 18;
+  phrase.style.fontSize = `${fontSize}px`;
+  while (fontSize > minimumSize) {
+    const lineHeight = Number.parseFloat(getComputedStyle(phrase).lineHeight);
+    if (phrase.getBoundingClientRect().height <= lineHeight * 5) break;
+    fontSize = Math.max(minimumSize, fontSize - 1);
+    phrase.style.fontSize = `${fontSize}px`;
+  }
 }
 
 function replacePrompt() {
   if (timerHandle === null || roundFinished) return;
   if (drawNewPrompt()) {
+    playAudioCue("prompt");
     $("round-status").textContent = `Nytt uttrykk – tiden fortsetter for ${teams[currentTeam]}.`;
   }
 }
@@ -258,6 +472,7 @@ function replacePrompt() {
 function finishTurn() {
   if (roundFinished) return;
   roundFinished = true;
+  $("game-screen").classList.remove("turn-running");
   const elapsed = Math.max(0, Date.now() - turnStartedAt);
   const recordedTime = Math.round(elapsed / 100) * 100;
   if (timerHandle !== null) {
@@ -269,6 +484,7 @@ function finishTurn() {
   roundsCompleted[currentTeam]++;
   displayTime(recordedTime);
   $("round-status").textContent = `Riktig! ${teams[currentTeam]} brukte ${formatDuration(recordedTime)} på turen.`;
+  playAudioCue("correct");
   renderScoreboard();
   if (roundsCompleted.every(count => count >= roundsPerTeam)) {
     finishGame();
@@ -278,6 +494,7 @@ function finishTurn() {
 }
 
 function advanceTeam() {
+  playAudioCue("next-team");
   let nextTeam = currentTeam;
   for (let attempt = 0; attempt < teams.length; attempt++) {
     nextTeam = nextTeamIndex(nextTeam, teams.length);
@@ -297,7 +514,9 @@ function advanceTeam() {
 
 function finishGame() {
   const winners = getWinningTeamIndices(teamTimesMs);
+  playAudioCue("finish");
   $("game-screen").classList.remove("game-active");
+  releaseScreenWakeLock();
   $("round-actions").hidden = true;
   $("round-panel").hidden = true;
   $("results-panel").hidden = false;
@@ -323,13 +542,15 @@ function endGame() {
   timerHandle = null;
   turnStartedAt = null;
   $("game-screen").classList.remove("game-active");
+  $("game-screen").classList.remove("turn-running");
+  releaseScreenWakeLock();
   $("game-screen").hidden = true;
   $("setup-screen").hidden = false;
   $("round-panel").hidden = false;
   $("results-panel").hidden = true;
   activePrompt = null;
   saveData();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  scrollToTop();
 }
 
 function addTeam() {
@@ -373,8 +594,54 @@ $("audience-filter").addEventListener("change", () => {
   saveData();
   showSetupMessage();
 });
+const accessibilityControls = [
+  ["large-text", "largeText"],
+  ["high-contrast", "highContrast"],
+  ["reduce-motion", "reducedMotion"]
+];
+for (const [id, setting] of accessibilityControls) {
+  const control = $(id);
+  control.checked = settings.accessibility[setting];
+  control.addEventListener("change", () => {
+    settings.accessibility[setting] = control.checked;
+    applyAccessibilitySettings();
+    saveData();
+    fitPromptPhrase();
+  });
+}
+const audioControls = [
+  ["sound-enabled", "enabled"],
+  ["stress-sound-enabled", "stressCue"]
+];
+for (const [id, setting] of audioControls) {
+  const control = $(id);
+  control.checked = settings.audio[setting];
+  control.addEventListener("change", () => {
+    settings.audio[setting] = control.checked;
+    saveData();
+    if (setting === "enabled") {
+      if (!control.checked) {
+        setGameNotice("audio");
+        if (audioContext?.state === "running") {
+          audioContext.suspend().catch(error => {
+            setStorageNote(`Spilllydene kunne ikke slås av: ${error.message}`);
+          });
+        }
+      }
+    }
+  });
+}
+applyAccessibilitySettings();
 $("start-game").addEventListener("click", startGame);
 $("back-to-setup").addEventListener("click", endGame);
+window.addEventListener("resize", fitPromptPhrase);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" &&
+      $("game-screen").classList.contains("game-active") &&
+      !screenWakeLock && !wakeLockPending) {
+    void requestScreenWakeLock();
+  }
+});
 
 renderTeams();
 $("round-count").value = String(roundsPerTeam);

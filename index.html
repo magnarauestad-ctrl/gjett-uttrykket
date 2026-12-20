@@ -56,6 +56,22 @@
           <label for="round-count">Runder per lag</label>
           <input id="round-count" type="number" value="3" min="1" max="20" step="1">
           <p class="small round-help">Tiden går gjennom hele turen og stopper når laget har gjettet frasen riktig. «Nytt uttrykk» lar tiden fortsette.</p>
+          <details class="accessibility-settings">
+            <summary>Skjerm og tilgjengelighet</summary>
+            <div class="accessibility-options">
+              <label class="accessibility-option"><input id="large-text" type="checkbox"> Større tekst</label>
+              <label class="accessibility-option"><input id="high-contrast" type="checkbox"> Høy kontrast</label>
+              <label class="accessibility-option"><input id="reduce-motion" type="checkbox"> Reduser bevegelse</label>
+            </div>
+          </details>
+          <details class="accessibility-settings">
+            <summary>Lyd og varsler</summary>
+            <div class="accessibility-options">
+              <label class="accessibility-option"><input id="sound-enabled" type="checkbox"> Spilllyder</label>
+              <label class="accessibility-option"><input id="stress-sound-enabled" type="checkbox"> Tidspresslyd</label>
+            </div>
+            <p class="small sound-help">Et lavt varsel kommer etter 20 sekunder, og deretter litt oftere.</p>
+          </details>
           <button type="button" class="primary start-game" id="start-game">Start spillet <span aria-hidden="true">→</span></button>
           <p id="setup-message" class="message" role="status" aria-live="polite"></p>
         </section>
@@ -85,6 +101,18 @@
       <section class="score-panel" aria-label="Lag og fullførte runder">
         <div id="scoreboard" class="scoreboard"></div>
       </section>
+      <section class="game-progress" aria-label="Spillfremdrift">
+        <div class="game-progress-labels">
+          <span>Spillfremdrift</span>
+          <span id="game-progress-label"></span>
+        </div>
+        <div id="game-progress-bar" class="game-progress-track" role="progressbar"
+             aria-label="Fullførte turer" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"
+             aria-valuetext="0 av 6 turer fullført">
+          <span id="game-progress-fill"></span>
+        </div>
+      </section>
+      <p id="game-notice" class="game-notice" role="status" aria-live="polite" hidden></p>
 
       <section id="round-panel" class="round-panel" aria-labelledby="round-heading">
         <p id="round-progress" class="round-progress"></p>

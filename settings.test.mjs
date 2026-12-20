@@ -164,6 +164,31 @@ test("age filters include all-ages entries and items for every selected group", 
   assert.deepEqual(getLibraryForAudiences(settings).people, settings.library.people);
 });
 
+test("accessibility preferences restore only valid boolean values", () => {
+  const result = loadWithStoredSettings({
+    accessibility: {
+      largeText: true,
+      highContrast: "yes",
+      reducedMotion: true
+    },
+    audio: {
+      enabled: false,
+      stressCue: "yes"
+    },
+    libraryVersion: 4
+  });
+
+  assert.deepEqual(result.settings.accessibility, {
+    largeText: true,
+    highContrast: false,
+    reducedMotion: true
+  });
+  assert.deepEqual(result.settings.audio, {
+    enabled: false,
+    stressCue: true
+  });
+});
+
 test("stored age groups are validated and stale item tags are removed", () => {
   const result = loadWithStoredSettings({
     library: {

@@ -234,6 +234,15 @@ export const DEFAULT_SETTINGS = {
   activeAudiences: [],
   teams: ["Lag 1", "Lag 2"],
   roundsPerTeam: 3,
+  accessibility: {
+    largeText: false,
+    highContrast: false,
+    reducedMotion: false
+  },
+  audio: {
+    enabled: true,
+    stressCue: true
+  },
   libraryVersion: LIBRARY_VERSION
 };
 
@@ -296,6 +305,18 @@ export function loadSettings() {
   }
   if (Number.isInteger(parsed.roundsPerTeam) && parsed.roundsPerTeam >= 1 && parsed.roundsPerTeam <= 20) {
     settings.roundsPerTeam = parsed.roundsPerTeam;
+  }
+  if (parsed.accessibility && typeof parsed.accessibility === "object" && !Array.isArray(parsed.accessibility)) {
+    for (const key of ["largeText", "highContrast", "reducedMotion"]) {
+      if (typeof parsed.accessibility[key] === "boolean") {
+        settings.accessibility[key] = parsed.accessibility[key];
+      }
+    }
+  }
+  if (parsed.audio && typeof parsed.audio === "object" && !Array.isArray(parsed.audio)) {
+    for (const key of ["enabled", "stressCue"]) {
+      if (typeof parsed.audio[key] === "boolean") settings.audio[key] = parsed.audio[key];
+    }
   }
 
   const oldLibraryVersion = Number.isInteger(parsed.libraryVersion) ? parsed.libraryVersion : 1;
